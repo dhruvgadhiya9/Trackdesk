@@ -1,11 +1,5 @@
-import { PageHeader } from '@trackdesk/ui';
-import { InviteForm } from '@/features/team/InviteForm';
+import { UsersScreen } from '@/features/team/UsersScreen';
 
 export default function OwnerTeamPage() {
-  return (
-    <>
-      <PageHeader title="Team" description="Invite field workers and operations managers." />
-      <InviteForm />
-    </>
-  );
+  return <UsersScreen />;
 }

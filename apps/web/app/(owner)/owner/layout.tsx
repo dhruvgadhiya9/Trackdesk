@@ -10,7 +10,9 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
       nav={[
         { href: '/owner', label: 'Overview' },
         { href: '/owner/customers', label: 'Customers' },
-        { href: '/owner/team', label: 'Team' },
+        { href: '/owner/sites', label: 'Sites' },
+        { href: '/owner/teams', label: 'Teams' },
+        { href: '/owner/team', label: 'Users' },
       ]}
     >
       {children}

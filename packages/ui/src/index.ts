@@ -1,6 +1,7 @@
 export { cn } from './lib/cn';
 export { Button, buttonVariants, type ButtonProps } from './components/Button';
 export { Input, Select, type InputProps, type SelectProps, type SelectOption } from './components/Input';
+export { Checkbox, CheckboxGroup, type CheckboxProps } from './components/Checkbox';
 export { Badge, JobStatusBadge, JOB_STATUSES, badgeVariants } from './components/Badge';
 export { Card, CardHeader, JobCard, type JobCardProps } from './components/Card';
 export { Table, type Column, type TableProps } from './components/Table';

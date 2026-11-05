@@ -8,9 +8,11 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
 const file = input.tool_input?.file_path;
 if (!file) process.exit(0);
-const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+const root = resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
 const rel = relative(root, resolve(file)).split(sep).join('/');
 const isWin = process.platform === 'win32';
+// Windows paths can differ in drive-letter case / separators between env and tool input.
+const inside = (dir) => !relative(root, dir).startsWith('..') && relative(root, dir) !== dir;
 
 function run(cmd, args, cwd) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: isWin });
@@ -23,8 +25,10 @@ if (rel.startsWith('apps/api/') && rel.endsWith('.java')) {
 } else if (/\.(ts|tsx)$/.test(rel) && !rel.includes('/generated/')) {
   // Find the nearest package.json
   let dir = dirname(resolve(file));
-  while (dir.startsWith(root) && !existsSync(join(dir, 'package.json'))) dir = dirname(dir);
-  if (dir !== root) {
+  while (inside(dir) && relative(root, dir) !== '' && !existsSync(join(dir, 'package.json'))) {
+    dir = dirname(dir);
+  }
+  if (inside(dir) && relative(root, dir) !== '' && existsSync(join(dir, 'package.json'))) {
     const lint = run('pnpm', ['exec', 'eslint', '--max-warnings=0', resolve(file)], dir);
     const tsc = run('pnpm', ['exec', 'tsc', '--noEmit', '-p', '.'], dir);
     result = { ok: lint.ok && tsc.ok, out: `${lint.out}\n${tsc.out}` };

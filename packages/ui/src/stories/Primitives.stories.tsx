@@ -4,6 +4,7 @@ import { Avatar } from '../components/Layout';
 import { Badge, JOB_STATUSES, JobStatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Input, Select } from '../components/Input';
+import { Checkbox, CheckboxGroup } from '../components/Checkbox';
 
 const meta: Meta = { title: 'Primitives', parameters: { layout: 'padded' } };
 export default meta;
@@ -89,5 +90,15 @@ export const Avatars: Story = {
       <Avatar name="Grace Hopper" size="md" />
       <Avatar name="Alan Turing" size="lg" />
     </div>
+  ),
+};
+
+export const Checkboxes: Story = {
+  render: () => (
+    <CheckboxGroup legend="Skills">
+      <Checkbox label="BS 5839" description="Fire detection and alarm" defaultChecked />
+      <Checkbox label="BS 5266" description="Emergency lighting" />
+      <Checkbox label="Disabled" disabled />
+    </CheckboxGroup>
   ),
 };

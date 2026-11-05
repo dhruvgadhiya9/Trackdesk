@@ -10,6 +10,8 @@ export default function OpsLayout({ children }: { children: ReactNode }) {
       nav={[
         { href: '/ops', label: 'Today' },
         { href: '/ops/customers', label: 'Customers' },
+        { href: '/ops/sites', label: 'Sites' },
+        { href: '/ops/teams', label: 'Teams' },
         { href: '/ops/dispatch', label: 'Dispatch' },
       ]}
     >
