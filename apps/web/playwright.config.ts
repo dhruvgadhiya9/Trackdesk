@@ -12,6 +12,8 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // The local dev server compiles routes on first hit (e.g. dynamic [siteId]); allow for it.
+  expect: { timeout: local ? 15_000 : 5_000 },
   use: { baseURL, trace: 'on-first-retry' },
   projects: [
     {

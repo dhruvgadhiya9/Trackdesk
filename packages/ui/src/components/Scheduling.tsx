@@ -36,6 +36,7 @@ export function MapPanel({ markers, title = 'Map' }: { markers: MapMarker[]; tit
         <span
           key={m.id}
           title={m.label}
+          role="img"
           aria-label={m.label}
           style={pos(m)}
           className={cn(
