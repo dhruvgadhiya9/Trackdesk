@@ -52,7 +52,7 @@ paths:
     patch:
       tags: [Users]
       operationId: updateUser
-      summary: Change role or status (Sprint 1).
+      summary: Change role, status or name. Disabling clears the user's auth membership; the last active company_owner cannot be demoted or disabled.
       x-roles: [company_owner]
       x-permission: users:manage
       parameters:
@@ -69,8 +69,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
   /v1/invitations:
     get:
       tags: [Users]

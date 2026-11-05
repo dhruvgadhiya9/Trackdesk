@@ -25,4 +25,5 @@ export interface Asset {
   location?: GeoPoint;
   installedOn?: string;
   status: AssetStatus;
+  version: number;
 }

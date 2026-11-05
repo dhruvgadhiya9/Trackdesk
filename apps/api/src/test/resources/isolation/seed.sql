@@ -29,8 +29,8 @@ begin
     values (t, owner, 'key-' || label, 'hash', 200);
 
   insert into customer (id, tenant_id, name) values (cust, t, 'Customer ' || label);
-  insert into site (id, tenant_id, customer_id, name, location)
-    values (site, t, cust, 'Site ' || label, ST_SetSRID(ST_MakePoint(-1.5492, 53.7997), 4326)::geography);
+  insert into site (id, tenant_id, customer_id, name, location, location_source)
+    values (site, t, cust, 'Site ' || label, ST_SetSRID(ST_MakePoint(-1.5492, 53.7997), 4326)::geography, 'manual');
   insert into asset (id, tenant_id, site_id, asset_type, standard) values (asset, t, site, 'smoke_detector', 'BS5839');
   insert into team (id, tenant_id, name) values (team, t, 'Team ' || label);
   insert into team_member (tenant_id, team_id, user_id) values (t, team, owner);

@@ -24,7 +24,6 @@ paths:
         - field_worker
         - customer
       x-permission: assets:read
-      x-status: scaffold
       parameters:
         - name: siteId
           in: query
@@ -32,6 +31,16 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: standard
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ComplianceStandard"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AssetStatus"
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Size"
       responses:
@@ -41,17 +50,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssetPage"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags:
         - Assets
       operationId: createAsset
+      summary: Register an asset. The compliance standard is derived from the asset type.
       x-roles:
         - company_owner
         - ops_manager
       x-permission: assets:write
-      x-status: scaffold
       requestBody:
         required: true
         content:
@@ -67,9 +76,18 @@ paths:
                 $ref: "#/components/schemas/Asset"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/assets/{assetId}:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     get:
       tags:
         - Assets
@@ -80,14 +98,6 @@ paths:
         - field_worker
         - customer
       x-permission: assets:read
-      x-status: scaffold
-      parameters:
-        - name: assetId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       responses:
         "200":
           description: OK
@@ -97,8 +107,72 @@ paths:
                 $ref: "#/components/schemas/Asset"
         "404":
           $ref: "#/components/responses/NotFound"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+    put:
+      tags:
+        - Assets
+      operationId: updateAsset
+      summary: Update details or decommission (status=decommissioned). Type cannot change.
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: assets:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAssetRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Asset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/sites/{siteId}/assets/import:
+    parameters:
+      - name: siteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Assets
+      operationId: importAssets
+      summary: Bulk import (rows parsed from CSV by the client). Valid rows are created; invalid rows are reported by row number.
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: assets:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetImportRequest"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/quotes:
     get:
       tags:
@@ -1173,7 +1247,6 @@ paths:
         - field_worker
         - customer
       x-permission: sites:read
-      x-status: scaffold
       parameters:
         - name: customerId
           in: query
@@ -1181,6 +1254,11 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SiteStatus"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Size"
@@ -1191,17 +1269,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SitePage"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags:
         - Sites
       operationId: createSite
+      summary: Create a site. Location = manual pin if given, else geocoded from the address (maps adapter).
       x-roles:
         - company_owner
         - ops_manager
       x-permission: sites:write
-      x-status: scaffold
       requestBody:
         required: true
         content:
@@ -1217,10 +1297,10 @@ paths:
                 $ref: "#/components/schemas/Site"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
   /v1/sites/{siteId}:
     parameters:
       - name: siteId
@@ -1239,7 +1319,6 @@ paths:
         - field_worker
         - customer
       x-permission: sites:read
-      x-status: scaffold
       responses:
         "200":
           description: OK
@@ -1249,8 +1328,62 @@ paths:
                 $ref: "#/components/schemas/Site"
         "404":
           $ref: "#/components/responses/NotFound"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+    put:
+      tags:
+        - Sites
+      operationId: updateSite
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: sites:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSiteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/sites/{siteId}/archive:
+    parameters:
+      - name: siteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Sites
+      operationId: archiveSite
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: sites:write
+      responses:
+        "200":
+          description: Archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/teams:
     get:
       tags:
@@ -1261,7 +1394,6 @@ paths:
         - ops_manager
         - field_worker
       x-permission: teams:read
-      x-status: scaffold
       responses:
         "200":
           description: OK
@@ -1271,8 +1403,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Team"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags:
         - Teams
@@ -1281,7 +1413,6 @@ paths:
         - company_owner
         - ops_manager
       x-permission: teams:write
-      x-status: scaffold
       requestBody:
         required: true
         content:
@@ -1295,40 +1426,151 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Team"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
-  /v1/technicians/{userId}/working-hours:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/teams/{teamId}:
+    parameters:
+      - name: teamId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     put:
       tags:
         - Teams
-      operationId: setWorkingHours
+      operationId: updateTeam
+      summary: Rename and replace the member list.
       x-roles:
         - company_owner
         - ops_manager
       x-permission: teams:write
-      x-status: scaffold
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTeamRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/technicians:
+    get:
+      tags:
+        - Teams
+      operationId: listTechnicians
+      summary: Field workers and ops managers with skills, working hours and teams.
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: teams:write
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TechnicianProfile"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/technicians/{userId}/working-hours:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Teams
+      operationId: setWorkingHours
+      summary: Replace the technician's weekly working hours (Europe/London). Overlaps are rejected.
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: teams:write
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: array
+              maxItems: 28
               items:
                 $ref: "#/components/schemas/WorkingHours"
       responses:
-        "204":
+        "200":
           description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicianProfile"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/technicians/{userId}/skills:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Teams
+      operationId: setSkills
+      x-roles:
+        - company_owner
+        - ops_manager
+      x-permission: teams:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 20
+              uniqueItems: true
+              items:
+                $ref: "#/components/schemas/Skill"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicianProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/tenants:
     post:
       tags:
@@ -1450,7 +1692,7 @@ paths:
       tags:
         - Users
       operationId: updateUser
-      summary: Change role or status (Sprint 1).
+      summary: Change role, status or name. Disabling clears the user's auth membership; the last active company_owner cannot be demoted or disabled.
       x-roles:
         - company_owner
       x-permission: users:manage
@@ -1474,12 +1716,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
   /v1/invitations:
     get:
       tags:
@@ -1724,6 +1966,11 @@ components:
         - exit_sign
         - central_battery
         - other
+    AssetStatus:
+      type: string
+      enum:
+        - active
+        - decommissioned
     Asset:
       type: object
       required:
@@ -1732,6 +1979,7 @@ components:
         - assetType
         - standard
         - status
+        - version
       properties:
         id:
           type: string
@@ -1757,10 +2005,10 @@ components:
           type: string
           format: date
         status:
-          type: string
-          enum:
-            - active
-            - decommissioned
+          $ref: "#/components/schemas/AssetStatus"
+        version:
+          type: integer
+          format: int64
     AssetPage:
       type: object
       required:
@@ -1801,6 +2049,99 @@ components:
         installedOn:
           type: string
           format: date
+    UpdateAssetRequest:
+      type: object
+      required:
+        - status
+        - version
+      properties:
+        manufacturer:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        serialNumber:
+          type: string
+          maxLength: 100
+        locationDescription:
+          type: string
+          maxLength: 500
+        location:
+          $ref: "#/components/schemas/GeoPoint"
+        installedOn:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/AssetStatus"
+        version:
+          type: integer
+          format: int64
+    AssetImportRow:
+      type: object
+      description: One CSV row. Values are validated server-side (errors reported per row).
+      properties:
+        assetType:
+          type: string
+          maxLength: 50
+        manufacturer:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        serialNumber:
+          type: string
+          maxLength: 100
+        locationDescription:
+          type: string
+          maxLength: 500
+        installedOn:
+          type: string
+          maxLength: 10
+          description: YYYY-MM-DD
+    AssetImportRequest:
+      type: object
+      required:
+        - rows
+      properties:
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/AssetImportRow"
+    AssetImportError:
+      type: object
+      required:
+        - row
+        - message
+      properties:
+        row:
+          type: integer
+          format: int32
+          description: 1-based data row number (header excluded).
+        message:
+          type: string
+    AssetImportResult:
+      type: object
+      required:
+        - created
+        - errors
+        - duplicateSerialWarnings
+      properties:
+        created:
+          type: integer
+          format: int32
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetImportError"
+        duplicateSerialWarnings:
+          type: array
+          items:
+            type: string
+          description: Serial numbers that already exist at the site.
     Money:
       type: string
       pattern: ^-?\d{1,10}\.\d{2}$
@@ -2868,6 +3209,17 @@ components:
         clientId:
           type: string
           format: uuid
+    SiteStatus:
+      type: string
+      enum:
+        - active
+        - archived
+    LocationSource:
+      type: string
+      enum:
+        - geocoded
+        - manual
+      description: How the location was set. Absent location = geofencing disabled for the site.
     Site:
       type: object
       required:
@@ -2875,6 +3227,7 @@ components:
         - customerId
         - name
         - status
+        - version
       properties:
         id:
           type: string
@@ -2888,16 +3241,18 @@ components:
           $ref: "#/components/schemas/Address"
         location:
           $ref: "#/components/schemas/GeoPoint"
+        locationSource:
+          $ref: "#/components/schemas/LocationSource"
         accessNotes:
           type: string
         status:
-          type: string
-          enum:
-            - active
-            - archived
+          $ref: "#/components/schemas/SiteStatus"
         version:
           type: integer
           format: int64
+        createdAt:
+          type: string
+          format: date-time
     SitePage:
       type: object
       required:
@@ -2923,6 +3278,7 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+          pattern: .*\S.*
         address:
           $ref: "#/components/schemas/Address"
         location:
@@ -2930,6 +3286,35 @@ components:
         accessNotes:
           type: string
           maxLength: 2000
+    UpdateSiteRequest:
+      type: object
+      required:
+        - name
+        - version
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: .*\S.*
+        address:
+          $ref: "#/components/schemas/Address"
+        location:
+          $ref: "#/components/schemas/GeoPoint"
+        accessNotes:
+          type: string
+          maxLength: 2000
+        version:
+          type: integer
+          format: int64
+    Skill:
+      type: string
+      enum:
+        - BS5839
+        - BS5266
+        - FIA
+        - NICEIC
+        - FIRST_AID
     Team:
       type: object
       required:
@@ -2956,8 +3341,10 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          pattern: .*\S.*
         memberIds:
           type: array
+          maxItems: 200
           items:
             type: string
             format: uuid
@@ -2973,6 +3360,7 @@ components:
           format: int32
           minimum: 1
           maximum: 7
+          description: 1 = Monday … 7 = Sunday
         startsAt:
           type: string
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
@@ -2981,6 +3369,38 @@ components:
           type: string
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
           example: 17:00
+    TechnicianProfile:
+      type: object
+      required:
+        - userId
+        - email
+        - role
+        - skills
+        - workingHours
+        - teamIds
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+        workingHours:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkingHours"
+        teamIds:
+          type: array
+          items:
+            type: string
+            format: uuid
     CreateTenantRequest:
       type: object
       required:

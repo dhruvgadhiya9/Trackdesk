@@ -53,6 +53,33 @@ public class AppUser extends TenantScopedEntity {
     this.customerId = customerId;
   }
 
+  public boolean isActive() {
+    return "active".equals(status);
+  }
+
+  /** Role changes are limited to staff roles; customer links are managed via invitations. */
+  public void changeRole(String newRole) {
+    if (!STAFF_ROLES.contains(newRole) || !STAFF_ROLES.contains(role)) {
+      throw new IllegalArgumentException("Role change not allowed: " + role + " -> " + newRole);
+    }
+    this.role = newRole;
+  }
+
+  public void disable() {
+    this.status = "disabled";
+  }
+
+  public void enable() {
+    this.status = "active";
+  }
+
+  public void rename(String newFullName) {
+    this.fullName = newFullName == null || newFullName.isBlank() ? null : newFullName.trim();
+  }
+
+  public static final java.util.Set<String> STAFF_ROLES =
+      java.util.Set.of("company_owner", "ops_manager", "field_worker");
+
   public String getEmail() {
     return email;
   }

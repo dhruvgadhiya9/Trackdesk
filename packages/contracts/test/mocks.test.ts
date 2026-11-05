@@ -9,6 +9,9 @@ import {
   buildJob,
   buildMe,
   buildSite,
+  buildTeam,
+  buildTechnicianProfile,
+  buildUser,
 } from '../mocks';
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from '../src/generated/permissions';
 
@@ -23,6 +26,10 @@ describe('mock factories conform to the OpenAPI contract', () => {
   );
   it('dispatch board', () =>
     expect(() => z.getDispatchBoardResponse.parse(buildDispatchBoard())).not.toThrow());
+  it('user', () => expect(() => z.getUserResponse.parse(buildUser())).not.toThrow());
+  it('team', () => expect(() => z.listTeamsResponseItem.parse(buildTeam())).not.toThrow());
+  it('technician', () =>
+    expect(() => z.listTechniciansResponseItem.parse(buildTechnicianProfile())).not.toThrow());
   it('me', () => expect(() => z.getMeResponse.parse(buildMe('field_worker'))).not.toThrow());
 });
 

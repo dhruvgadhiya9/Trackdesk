@@ -3,10 +3,10 @@ package com.trackdesk.customers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.trackdesk.customers.domain.Address;
 import com.trackdesk.customers.domain.Customer;
 import com.trackdesk.customers.domain.Customer.CustomerDetails;
 import com.trackdesk.customers.domain.CustomerStatus;
+import com.trackdesk.platform.persistence.Address;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

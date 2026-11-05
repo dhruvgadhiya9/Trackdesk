@@ -4,9 +4,9 @@ import com.trackdesk.contracts.model.AddressDto;
 import com.trackdesk.contracts.model.CreateCustomerRequestDto;
 import com.trackdesk.contracts.model.CustomerDto;
 import com.trackdesk.contracts.model.UpdateCustomerRequestDto;
-import com.trackdesk.customers.domain.Address;
 import com.trackdesk.customers.domain.Customer;
 import com.trackdesk.customers.domain.Customer.CustomerDetails;
+import com.trackdesk.platform.persistence.Address;
 import com.trackdesk.platform.persistence.TimeMapper;
 import org.mapstruct.Mapper;
 

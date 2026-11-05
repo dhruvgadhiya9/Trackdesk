@@ -1,8 +1,8 @@
-package com.trackdesk.customers.domain;
+package com.trackdesk.platform.persistence;
 
 import jakarta.persistence.Embeddable;
 
-/** UK postal address (value object). */
+/** UK postal address (shared value object; column names set per entity via @AttributeOverrides). */
 @Embeddable
 public class Address {
 

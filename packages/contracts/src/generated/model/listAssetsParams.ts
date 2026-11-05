@@ -8,11 +8,15 @@ caller's JWT (`app_metadata.tenant_id`). `x-roles` lists the roles allowed and
 
  * OpenAPI spec version: 0.1.0
  */
+import type { ComplianceStandard } from './complianceStandard';
+import type { AssetStatus } from './assetStatus';
 import type { PageParameter } from './pageParameter';
 import type { SizeParameter } from './sizeParameter';
 
 export type ListAssetsParams = {
   siteId?: string;
+  standard?: ComplianceStandard;
+  status?: AssetStatus;
   /**
    * @minimum 0
    */

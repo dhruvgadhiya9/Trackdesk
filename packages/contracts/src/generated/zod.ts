@@ -17,6 +17,8 @@ export const listAssetsQuerySizeMax = 100;
 
 export const listAssetsQueryParams = zod.object({
   siteId: zod.string().uuid().optional(),
+  standard: zod.enum(['BS5839', 'BS5266', 'OTHER']).optional(),
+  status: zod.enum(['active', 'decommissioned']).optional(),
   page: zod.number().min(listAssetsQueryPageMin).optional(),
   size: zod.number().min(1).max(listAssetsQuerySizeMax).default(listAssetsQuerySizeDefault),
 });
@@ -62,6 +64,7 @@ export const listAssetsResponse = zod.object({
         .optional(),
       installedOn: zod.string().date().optional(),
       status: zod.enum(['active', 'decommissioned']),
+      version: zod.number(),
     }),
   ),
   page: zod.object({
@@ -72,6 +75,9 @@ export const listAssetsResponse = zod.object({
   }),
 });
 
+/**
+ * @summary Register an asset. The compliance standard is derived from the asset type.
+ */
 export const createAssetBodyManufacturerMax = 100;
 export const createAssetBodyModelMax = 100;
 export const createAssetBodySerialNumberMax = 100;
@@ -114,10 +120,6 @@ export const createAssetBody = zod.object({
   installedOn: zod.string().date().optional(),
 });
 
-export const getAssetParams = zod.object({
-  assetId: zod.string().uuid(),
-});
-
 export const getAssetResponseLocationLatitudeMin = -90;
 export const getAssetResponseLocationLatitudeMax = 90;
 export const getAssetResponseLocationLongitudeMin = -180;
@@ -157,6 +159,132 @@ export const getAssetResponse = zod.object({
     .optional(),
   installedOn: zod.string().date().optional(),
   status: zod.enum(['active', 'decommissioned']),
+  version: zod.number(),
+});
+
+/**
+ * @summary Update details or decommission (status=decommissioned). Type cannot change.
+ */
+export const updateAssetBodyManufacturerMax = 100;
+export const updateAssetBodyModelMax = 100;
+export const updateAssetBodySerialNumberMax = 100;
+export const updateAssetBodyLocationDescriptionMax = 500;
+export const updateAssetBodyLocationLatitudeMin = -90;
+export const updateAssetBodyLocationLatitudeMax = 90;
+export const updateAssetBodyLocationLongitudeMin = -180;
+export const updateAssetBodyLocationLongitudeMax = 180;
+
+export const updateAssetBody = zod.object({
+  manufacturer: zod.string().max(updateAssetBodyManufacturerMax).optional(),
+  model: zod.string().max(updateAssetBodyModelMax).optional(),
+  serialNumber: zod.string().max(updateAssetBodySerialNumberMax).optional(),
+  locationDescription: zod.string().max(updateAssetBodyLocationDescriptionMax).optional(),
+  location: zod
+    .object({
+      latitude: zod
+        .number()
+        .min(updateAssetBodyLocationLatitudeMin)
+        .max(updateAssetBodyLocationLatitudeMax),
+      longitude: zod
+        .number()
+        .min(updateAssetBodyLocationLongitudeMin)
+        .max(updateAssetBodyLocationLongitudeMax),
+    })
+    .optional(),
+  installedOn: zod.string().date().optional(),
+  status: zod.enum(['active', 'decommissioned']),
+  version: zod.number(),
+});
+
+export const updateAssetResponseLocationLatitudeMin = -90;
+export const updateAssetResponseLocationLatitudeMax = 90;
+export const updateAssetResponseLocationLongitudeMin = -180;
+export const updateAssetResponseLocationLongitudeMax = 180;
+
+export const updateAssetResponse = zod.object({
+  id: zod.string().uuid(),
+  siteId: zod.string().uuid(),
+  assetType: zod.enum([
+    'fire_alarm_panel',
+    'smoke_detector',
+    'heat_detector',
+    'call_point',
+    'sounder',
+    'beacon',
+    'emergency_light',
+    'exit_sign',
+    'central_battery',
+    'other',
+  ]),
+  standard: zod.enum(['BS5839', 'BS5266', 'OTHER']),
+  manufacturer: zod.string().optional(),
+  model: zod.string().optional(),
+  serialNumber: zod.string().optional(),
+  locationDescription: zod.string().optional(),
+  location: zod
+    .object({
+      latitude: zod
+        .number()
+        .min(updateAssetResponseLocationLatitudeMin)
+        .max(updateAssetResponseLocationLatitudeMax),
+      longitude: zod
+        .number()
+        .min(updateAssetResponseLocationLongitudeMin)
+        .max(updateAssetResponseLocationLongitudeMax),
+    })
+    .optional(),
+  installedOn: zod.string().date().optional(),
+  status: zod.enum(['active', 'decommissioned']),
+  version: zod.number(),
+});
+
+/**
+ * @summary Bulk import (rows parsed from CSV by the client). Valid rows are created; invalid rows are reported by row number.
+ */
+export const importAssetsBodyRowsItemAssetTypeMax = 50;
+export const importAssetsBodyRowsItemManufacturerMax = 100;
+export const importAssetsBodyRowsItemModelMax = 100;
+export const importAssetsBodyRowsItemSerialNumberMax = 100;
+export const importAssetsBodyRowsItemLocationDescriptionMax = 500;
+export const importAssetsBodyRowsItemInstalledOnMax = 10;
+export const importAssetsBodyRowsMax = 1000;
+
+export const importAssetsBody = zod.object({
+  rows: zod
+    .array(
+      zod
+        .object({
+          assetType: zod.string().max(importAssetsBodyRowsItemAssetTypeMax).optional(),
+          manufacturer: zod.string().max(importAssetsBodyRowsItemManufacturerMax).optional(),
+          model: zod.string().max(importAssetsBodyRowsItemModelMax).optional(),
+          serialNumber: zod.string().max(importAssetsBodyRowsItemSerialNumberMax).optional(),
+          locationDescription: zod
+            .string()
+            .max(importAssetsBodyRowsItemLocationDescriptionMax)
+            .optional(),
+          installedOn: zod
+            .string()
+            .max(importAssetsBodyRowsItemInstalledOnMax)
+            .optional()
+            .describe('YYYY-MM-DD'),
+        })
+        .describe('One CSV row. Values are validated server-side (errors reported per row).'),
+    )
+    .min(1)
+    .max(importAssetsBodyRowsMax),
+});
+
+export const importAssetsResponse = zod.object({
+  created: zod.number(),
+  errors: zod.array(
+    zod.object({
+      row: zod.number().describe('1-based data row number (header excluded).'),
+      message: zod.string(),
+    }),
+  ),
+  duplicateSerialWarnings: zod
+    .array(zod.string())
+    .describe('Serial numbers that already exist at the site.'),
 });
 
 export const listQuotesQueryPageDefault = 0;
@@ -1358,6 +1486,7 @@ export const listSitesQuerySizeMax = 100;
 
 export const listSitesQueryParams = zod.object({
   customerId: zod.string().uuid().optional(),
+  status: zod.enum(['active', 'archived']).optional(),
   search: zod.string().max(listSitesQuerySearchMax).optional(),
   page: zod.number().min(listSitesQueryPageMin).optional(),
   size: zod.number().min(1).max(listSitesQuerySizeMax).default(listSitesQuerySizeDefault),
@@ -1398,9 +1527,14 @@ export const listSitesResponse = zod.object({
             .max(listSitesResponseItemsItemLocationLongitudeMax),
         })
         .optional(),
+      locationSource: zod
+        .enum(['geocoded', 'manual'])
+        .optional()
+        .describe('How the location was set. Absent location = geofencing disabled for the site.'),
       accessNotes: zod.string().optional(),
       status: zod.enum(['active', 'archived']),
-      version: zod.number().optional(),
+      version: zod.number(),
+      createdAt: zod.string().datetime({}).optional(),
     }),
   ),
   page: zod.object({
@@ -1411,7 +1545,11 @@ export const listSitesResponse = zod.object({
   }),
 });
 
+/**
+ * @summary Create a site. Location = manual pin if given, else geocoded from the address (maps adapter).
+ */
 export const createSiteBodyNameMax = 200;
+export const createSiteBodyNameRegExp = new RegExp('.*\\S.*');
 export const createSiteBodyAddressLine1Max = 200;
 export const createSiteBodyAddressLine2Max = 200;
 export const createSiteBodyAddressCityMax = 100;
@@ -1424,7 +1562,7 @@ export const createSiteBodyAccessNotesMax = 2000;
 
 export const createSiteBody = zod.object({
   customerId: zod.string().uuid(),
-  name: zod.string().min(1).max(createSiteBodyNameMax),
+  name: zod.string().min(1).max(createSiteBodyNameMax).regex(createSiteBodyNameRegExp),
   address: zod
     .object({
       line1: zod.string().max(createSiteBodyAddressLine1Max).optional(),
@@ -1481,9 +1619,138 @@ export const getSiteResponse = zod.object({
         .max(getSiteResponseLocationLongitudeMax),
     })
     .optional(),
+  locationSource: zod
+    .enum(['geocoded', 'manual'])
+    .optional()
+    .describe('How the location was set. Absent location = geofencing disabled for the site.'),
   accessNotes: zod.string().optional(),
   status: zod.enum(['active', 'archived']),
-  version: zod.number().optional(),
+  version: zod.number(),
+  createdAt: zod.string().datetime({}).optional(),
+});
+
+export const updateSiteBodyNameMax = 200;
+export const updateSiteBodyNameRegExp = new RegExp('.*\\S.*');
+export const updateSiteBodyAddressLine1Max = 200;
+export const updateSiteBodyAddressLine2Max = 200;
+export const updateSiteBodyAddressCityMax = 100;
+export const updateSiteBodyAddressPostcodeMax = 10;
+export const updateSiteBodyLocationLatitudeMin = -90;
+export const updateSiteBodyLocationLatitudeMax = 90;
+export const updateSiteBodyLocationLongitudeMin = -180;
+export const updateSiteBodyLocationLongitudeMax = 180;
+export const updateSiteBodyAccessNotesMax = 2000;
+
+export const updateSiteBody = zod.object({
+  name: zod.string().min(1).max(updateSiteBodyNameMax).regex(updateSiteBodyNameRegExp),
+  address: zod
+    .object({
+      line1: zod.string().max(updateSiteBodyAddressLine1Max).optional(),
+      line2: zod.string().max(updateSiteBodyAddressLine2Max).optional(),
+      city: zod.string().max(updateSiteBodyAddressCityMax).optional(),
+      postcode: zod.string().max(updateSiteBodyAddressPostcodeMax).optional(),
+    })
+    .optional(),
+  location: zod
+    .object({
+      latitude: zod
+        .number()
+        .min(updateSiteBodyLocationLatitudeMin)
+        .max(updateSiteBodyLocationLatitudeMax),
+      longitude: zod
+        .number()
+        .min(updateSiteBodyLocationLongitudeMin)
+        .max(updateSiteBodyLocationLongitudeMax),
+    })
+    .optional(),
+  accessNotes: zod.string().max(updateSiteBodyAccessNotesMax).optional(),
+  version: zod.number(),
+});
+
+export const updateSiteResponseAddressLine1Max = 200;
+export const updateSiteResponseAddressLine2Max = 200;
+export const updateSiteResponseAddressCityMax = 100;
+export const updateSiteResponseAddressPostcodeMax = 10;
+export const updateSiteResponseLocationLatitudeMin = -90;
+export const updateSiteResponseLocationLatitudeMax = 90;
+export const updateSiteResponseLocationLongitudeMin = -180;
+export const updateSiteResponseLocationLongitudeMax = 180;
+
+export const updateSiteResponse = zod.object({
+  id: zod.string().uuid(),
+  customerId: zod.string().uuid(),
+  name: zod.string(),
+  address: zod
+    .object({
+      line1: zod.string().max(updateSiteResponseAddressLine1Max).optional(),
+      line2: zod.string().max(updateSiteResponseAddressLine2Max).optional(),
+      city: zod.string().max(updateSiteResponseAddressCityMax).optional(),
+      postcode: zod.string().max(updateSiteResponseAddressPostcodeMax).optional(),
+    })
+    .optional(),
+  location: zod
+    .object({
+      latitude: zod
+        .number()
+        .min(updateSiteResponseLocationLatitudeMin)
+        .max(updateSiteResponseLocationLatitudeMax),
+      longitude: zod
+        .number()
+        .min(updateSiteResponseLocationLongitudeMin)
+        .max(updateSiteResponseLocationLongitudeMax),
+    })
+    .optional(),
+  locationSource: zod
+    .enum(['geocoded', 'manual'])
+    .optional()
+    .describe('How the location was set. Absent location = geofencing disabled for the site.'),
+  accessNotes: zod.string().optional(),
+  status: zod.enum(['active', 'archived']),
+  version: zod.number(),
+  createdAt: zod.string().datetime({}).optional(),
+});
+
+export const archiveSiteResponseAddressLine1Max = 200;
+export const archiveSiteResponseAddressLine2Max = 200;
+export const archiveSiteResponseAddressCityMax = 100;
+export const archiveSiteResponseAddressPostcodeMax = 10;
+export const archiveSiteResponseLocationLatitudeMin = -90;
+export const archiveSiteResponseLocationLatitudeMax = 90;
+export const archiveSiteResponseLocationLongitudeMin = -180;
+export const archiveSiteResponseLocationLongitudeMax = 180;
+
+export const archiveSiteResponse = zod.object({
+  id: zod.string().uuid(),
+  customerId: zod.string().uuid(),
+  name: zod.string(),
+  address: zod
+    .object({
+      line1: zod.string().max(archiveSiteResponseAddressLine1Max).optional(),
+      line2: zod.string().max(archiveSiteResponseAddressLine2Max).optional(),
+      city: zod.string().max(archiveSiteResponseAddressCityMax).optional(),
+      postcode: zod.string().max(archiveSiteResponseAddressPostcodeMax).optional(),
+    })
+    .optional(),
+  location: zod
+    .object({
+      latitude: zod
+        .number()
+        .min(archiveSiteResponseLocationLatitudeMin)
+        .max(archiveSiteResponseLocationLatitudeMax),
+      longitude: zod
+        .number()
+        .min(archiveSiteResponseLocationLongitudeMin)
+        .max(archiveSiteResponseLocationLongitudeMax),
+    })
+    .optional(),
+  locationSource: zod
+    .enum(['geocoded', 'manual'])
+    .optional()
+    .describe('How the location was set. Absent location = geofencing disabled for the site.'),
+  accessNotes: zod.string().optional(),
+  status: zod.enum(['active', 'archived']),
+  version: zod.number(),
+  createdAt: zod.string().datetime({}).optional(),
 });
 
 export const listTeamsResponseItem = zod.object({
@@ -1494,26 +1761,140 @@ export const listTeamsResponseItem = zod.object({
 export const listTeamsResponse = zod.array(listTeamsResponseItem);
 
 export const createTeamBodyNameMax = 100;
+export const createTeamBodyNameRegExp = new RegExp('.*\\S.*');
+export const createTeamBodyMemberIdsMax = 200;
 
 export const createTeamBody = zod.object({
-  name: zod.string().min(1).max(createTeamBodyNameMax),
-  memberIds: zod.array(zod.string().uuid()).optional(),
+  name: zod.string().min(1).max(createTeamBodyNameMax).regex(createTeamBodyNameRegExp),
+  memberIds: zod.array(zod.string().uuid()).max(createTeamBodyMemberIdsMax).optional(),
 });
 
-export const setWorkingHoursParams = zod.object({
+/**
+ * @summary Rename and replace the member list.
+ */
+export const updateTeamBodyNameMax = 100;
+export const updateTeamBodyNameRegExp = new RegExp('.*\\S.*');
+export const updateTeamBodyMemberIdsMax = 200;
+
+export const updateTeamBody = zod.object({
+  name: zod.string().min(1).max(updateTeamBodyNameMax).regex(updateTeamBodyNameRegExp),
+  memberIds: zod.array(zod.string().uuid()).max(updateTeamBodyMemberIdsMax).optional(),
+});
+
+export const updateTeamResponse = zod.object({
+  id: zod.string().uuid(),
+  name: zod.string(),
+  memberIds: zod.array(zod.string().uuid()),
+});
+
+/**
+ * @summary Field workers and ops managers with skills, working hours and teams.
+ */
+export const listTechniciansResponseWorkingHoursItemDayOfWeekMax = 7;
+export const listTechniciansResponseWorkingHoursItemStartsAtRegExp = new RegExp(
+  '^([01]\\d|2[0-3]):[0-5]\\d$',
+);
+export const listTechniciansResponseWorkingHoursItemEndsAtRegExp = new RegExp(
+  '^([01]\\d|2[0-3]):[0-5]\\d$',
+);
+
+export const listTechniciansResponseItem = zod.object({
   userId: zod.string().uuid(),
+  fullName: zod.string().optional(),
+  email: zod.string(),
+  role: zod.enum(['company_owner', 'ops_manager', 'portal_owner', 'customer', 'field_worker']),
+  skills: zod.array(zod.enum(['BS5839', 'BS5266', 'FIA', 'NICEIC', 'FIRST_AID'])),
+  workingHours: zod.array(
+    zod.object({
+      dayOfWeek: zod
+        .number()
+        .min(1)
+        .max(listTechniciansResponseWorkingHoursItemDayOfWeekMax)
+        .describe('1 = Monday … 7 = Sunday'),
+      startsAt: zod.string().regex(listTechniciansResponseWorkingHoursItemStartsAtRegExp),
+      endsAt: zod.string().regex(listTechniciansResponseWorkingHoursItemEndsAtRegExp),
+    }),
+  ),
+  teamIds: zod.array(zod.string().uuid()),
 });
+export const listTechniciansResponse = zod.array(listTechniciansResponseItem);
 
+/**
+ * @summary Replace the technician's weekly working hours (Europe/London). Overlaps are rejected.
+ */
 export const setWorkingHoursBodyDayOfWeekMax = 7;
 export const setWorkingHoursBodyStartsAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
 export const setWorkingHoursBodyEndsAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
 
 export const setWorkingHoursBodyItem = zod.object({
-  dayOfWeek: zod.number().min(1).max(setWorkingHoursBodyDayOfWeekMax),
+  dayOfWeek: zod
+    .number()
+    .min(1)
+    .max(setWorkingHoursBodyDayOfWeekMax)
+    .describe('1 = Monday … 7 = Sunday'),
   startsAt: zod.string().regex(setWorkingHoursBodyStartsAtRegExp),
   endsAt: zod.string().regex(setWorkingHoursBodyEndsAtRegExp),
 });
-export const setWorkingHoursBody = zod.array(setWorkingHoursBodyItem);
+export const setWorkingHoursBody = zod.array(setWorkingHoursBodyItem).max(28);
+
+export const setWorkingHoursResponseWorkingHoursItemDayOfWeekMax = 7;
+export const setWorkingHoursResponseWorkingHoursItemStartsAtRegExp = new RegExp(
+  '^([01]\\d|2[0-3]):[0-5]\\d$',
+);
+export const setWorkingHoursResponseWorkingHoursItemEndsAtRegExp = new RegExp(
+  '^([01]\\d|2[0-3]):[0-5]\\d$',
+);
+
+export const setWorkingHoursResponse = zod.object({
+  userId: zod.string().uuid(),
+  fullName: zod.string().optional(),
+  email: zod.string(),
+  role: zod.enum(['company_owner', 'ops_manager', 'portal_owner', 'customer', 'field_worker']),
+  skills: zod.array(zod.enum(['BS5839', 'BS5266', 'FIA', 'NICEIC', 'FIRST_AID'])),
+  workingHours: zod.array(
+    zod.object({
+      dayOfWeek: zod
+        .number()
+        .min(1)
+        .max(setWorkingHoursResponseWorkingHoursItemDayOfWeekMax)
+        .describe('1 = Monday … 7 = Sunday'),
+      startsAt: zod.string().regex(setWorkingHoursResponseWorkingHoursItemStartsAtRegExp),
+      endsAt: zod.string().regex(setWorkingHoursResponseWorkingHoursItemEndsAtRegExp),
+    }),
+  ),
+  teamIds: zod.array(zod.string().uuid()),
+});
+
+export const setSkillsBodyItem = zod.enum(['BS5839', 'BS5266', 'FIA', 'NICEIC', 'FIRST_AID']);
+export const setSkillsBody = zod.array(setSkillsBodyItem).max(20);
+
+export const setSkillsResponseWorkingHoursItemDayOfWeekMax = 7;
+export const setSkillsResponseWorkingHoursItemStartsAtRegExp = new RegExp(
+  '^([01]\\d|2[0-3]):[0-5]\\d$',
+);
+export const setSkillsResponseWorkingHoursItemEndsAtRegExp = new RegExp(
+  '^([01]\\d|2[0-3]):[0-5]\\d$',
+);
+
+export const setSkillsResponse = zod.object({
+  userId: zod.string().uuid(),
+  fullName: zod.string().optional(),
+  email: zod.string(),
+  role: zod.enum(['company_owner', 'ops_manager', 'portal_owner', 'customer', 'field_worker']),
+  skills: zod.array(zod.enum(['BS5839', 'BS5266', 'FIA', 'NICEIC', 'FIRST_AID'])),
+  workingHours: zod.array(
+    zod.object({
+      dayOfWeek: zod
+        .number()
+        .min(1)
+        .max(setSkillsResponseWorkingHoursItemDayOfWeekMax)
+        .describe('1 = Monday … 7 = Sunday'),
+      startsAt: zod.string().regex(setSkillsResponseWorkingHoursItemStartsAtRegExp),
+      endsAt: zod.string().regex(setSkillsResponseWorkingHoursItemEndsAtRegExp),
+    }),
+  ),
+  teamIds: zod.array(zod.string().uuid()),
+});
 
 /**
  * @summary Create a company for the signed-in user (who must not belong to one yet).
@@ -1605,7 +1986,7 @@ export const getUserResponse = zod.object({
 });
 
 /**
- * @summary Change role or status (Sprint 1).
+ * @summary Change role, status or name. Disabling clears the user's auth membership; the last active company_owner cannot be demoted or disabled.
  */
 export const updateUserParams = zod.object({
   userId: zod.string().uuid(),

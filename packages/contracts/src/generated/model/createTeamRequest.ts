@@ -13,7 +13,9 @@ export interface CreateTeamRequest {
   /**
    * @minLength 1
    * @maxLength 100
+   * @pattern .*\S.*
    */
   name: string;
+  /** @maxItems 200 */
   memberIds?: string[];
 }

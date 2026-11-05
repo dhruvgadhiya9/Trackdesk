@@ -10,6 +10,7 @@ caller's JWT (`app_metadata.tenant_id`). `x-roles` lists the roles allowed and
  */
 import type { Address } from './address';
 import type { GeoPoint } from './geoPoint';
+import type { LocationSource } from './locationSource';
 import type { SiteStatus } from './siteStatus';
 
 export interface Site {
@@ -18,7 +19,9 @@ export interface Site {
   name: string;
   address?: Address;
   location?: GeoPoint;
+  locationSource?: LocationSource;
   accessNotes?: string;
   status: SiteStatus;
-  version?: number;
+  version: number;
+  createdAt?: string;
 }

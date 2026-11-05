@@ -1,4 +1,4 @@
-# Sites module — SCAFFOLD (Sprint 1). PRD: docs/prd/02-sites.md
+# Sites module — Sprint 1. PRD: docs/prd/02-sites.md
 tags:
   - name: Sites
     description: Customer sites with PostGIS location.
@@ -9,29 +9,30 @@ paths:
       operationId: listSites
       x-roles: [company_owner, ops_manager, field_worker, customer]
       x-permission: sites:read
-      x-status: scaffold
       parameters:
         - { name: customerId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SiteStatus' } }
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SitePage' } } } }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Sites]
       operationId: createSite
+      summary: Create a site. Location = manual pin if given, else geocoded from the address (maps adapter).
       x-roles: [company_owner, ops_manager]
       x-permission: sites:write
-      x-status: scaffold
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/CreateSiteRequest' } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
   /v1/sites/{siteId}:
     parameters:
       - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -40,25 +41,58 @@ paths:
       operationId: getSite
       x-roles: [company_owner, ops_manager, field_worker, customer]
       x-permission: sites:read
-      x-status: scaffold
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+    put:
+      tags: [Sites]
+      operationId: updateSite
+      x-roles: [company_owner, ops_manager]
+      x-permission: sites:write
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateSiteRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/sites/{siteId}/archive:
+    parameters:
+      - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Sites]
+      operationId: archiveSite
+      x-roles: [company_owner, ops_manager]
+      x-permission: sites:write
+      responses:
+        '200': { description: Archived, content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   schemas:
+    SiteStatus:
+      type: string
+      enum: [active, archived]
+    LocationSource:
+      type: string
+      enum: [geocoded, manual]
+      description: How the location was set. Absent location = geofencing disabled for the site.
     Site:
       type: object
-      required: [id, customerId, name, status]
+      required: [id, customerId, name, status, version]
       properties:
         id: { type: string, format: uuid }
         customerId: { type: string, format: uuid }
         name: { type: string }
         address: { $ref: '#/components/schemas/Address' }
         location: { $ref: '#/components/schemas/GeoPoint' }
+        locationSource: { $ref: '#/components/schemas/LocationSource' }
         accessNotes: { type: string }
-        status: { type: string, enum: [active, archived] }
+        status: { $ref: '#/components/schemas/SiteStatus' }
         version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
     SitePage:
       type: object
       required: [items, page]
@@ -70,7 +104,16 @@ components:
       required: [customerId, name]
       properties:
         customerId: { type: string, format: uuid }
-        name: { type: string, minLength: 1, maxLength: 200 }
+        name: { type: string, minLength: 1, maxLength: 200, pattern: '.*\S.*' }
         address: { $ref: '#/components/schemas/Address' }
         location: { $ref: '#/components/schemas/GeoPoint' }
         accessNotes: { type: string, maxLength: 2000 }
+    UpdateSiteRequest:
+      type: object
+      required: [name, version]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200, pattern: '.*\S.*' }
+        address: { $ref: '#/components/schemas/Address' }
+        location: { $ref: '#/components/schemas/GeoPoint' }
+        accessNotes: { type: string, maxLength: 2000 }
+        version: { type: integer, format: int64 }

@@ -1,5 +1,6 @@
 package com.trackdesk.customers.domain;
 
+import com.trackdesk.platform.persistence.Address;
 import com.trackdesk.platform.persistence.TenantScopedEntity;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;

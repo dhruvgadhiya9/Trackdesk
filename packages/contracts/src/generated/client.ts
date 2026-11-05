@@ -11,6 +11,8 @@ caller's JWT (`app_metadata.tenant_id`). `x-roles` lists the roles allowed and
 import type {
   AcceptInvitationRequest,
   Asset,
+  AssetImportRequest,
+  AssetImportResult,
   AssetPage,
   AssignJobRequest,
   BadRequestResponse,
@@ -76,11 +78,15 @@ import type {
   SetLocationConsentRequest,
   Site,
   SitePage,
+  Skill,
   Team,
+  TechnicianProfile,
   TechnicianSuggestion,
   Tenant,
   UnauthorizedResponse,
+  UpdateAssetRequest,
   UpdateCustomerRequest,
+  UpdateSiteRequest,
   UpdateUserRequest,
   UploadUrl,
   UploadUrlRequest,
@@ -98,15 +104,15 @@ export type listAssetsResponse200 = {
   status: 200;
 };
 
-export type listAssetsResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
+export type listAssetsResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
 };
 
 export type listAssetsResponseSuccess = listAssetsResponse200 & {
   headers: Headers;
 };
-export type listAssetsResponseError = listAssetsResponse501 & {
+export type listAssetsResponseError = listAssetsResponse403 & {
   headers: Headers;
 };
 
@@ -136,6 +142,9 @@ export const listAssets = async (
   });
 };
 
+/**
+ * @summary Register an asset. The compliance standard is derived from the asset type.
+ */
 export type createAssetResponse201 = {
   data: Asset;
   status: 201;
@@ -146,15 +155,24 @@ export type createAssetResponse400 = {
   status: 400;
 };
 
-export type createAssetResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
+export type createAssetResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type createAssetResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
 };
 
 export type createAssetResponseSuccess = createAssetResponse201 & {
   headers: Headers;
 };
-export type createAssetResponseError = (createAssetResponse400 | createAssetResponse501) & {
+export type createAssetResponseError = (
+  | createAssetResponse400
+  | createAssetResponse403
+  | createAssetResponse404
+) & {
   headers: Headers;
 };
 
@@ -186,15 +204,10 @@ export type getAssetResponse404 = {
   status: 404;
 };
 
-export type getAssetResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
-};
-
 export type getAssetResponseSuccess = getAssetResponse200 & {
   headers: Headers;
 };
-export type getAssetResponseError = (getAssetResponse404 | getAssetResponse501) & {
+export type getAssetResponseError = getAssetResponse404 & {
   headers: Headers;
 };
 
@@ -211,6 +224,118 @@ export const getAsset = async (
   return customFetch<getAssetResponse>(getGetAssetUrl(assetId), {
     ...options,
     method: 'GET',
+  });
+};
+
+/**
+ * @summary Update details or decommission (status=decommissioned). Type cannot change.
+ */
+export type updateAssetResponse200 = {
+  data: Asset;
+  status: 200;
+};
+
+export type updateAssetResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
+};
+
+export type updateAssetResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type updateAssetResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type updateAssetResponse409 = {
+  data: ConflictResponse;
+  status: 409;
+};
+
+export type updateAssetResponseSuccess = updateAssetResponse200 & {
+  headers: Headers;
+};
+export type updateAssetResponseError = (
+  | updateAssetResponse400
+  | updateAssetResponse403
+  | updateAssetResponse404
+  | updateAssetResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateAssetResponse = updateAssetResponseSuccess | updateAssetResponseError;
+
+export const getUpdateAssetUrl = (assetId: string) => {
+  return `/v1/assets/${assetId}`;
+};
+
+export const updateAsset = async (
+  assetId: string,
+  updateAssetRequest: UpdateAssetRequest,
+  options?: RequestInit,
+): Promise<updateAssetResponse> => {
+  return customFetch<updateAssetResponse>(getUpdateAssetUrl(assetId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateAssetRequest),
+  });
+};
+
+/**
+ * @summary Bulk import (rows parsed from CSV by the client). Valid rows are created; invalid rows are reported by row number.
+ */
+export type importAssetsResponse200 = {
+  data: AssetImportResult;
+  status: 200;
+};
+
+export type importAssetsResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
+};
+
+export type importAssetsResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type importAssetsResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type importAssetsResponseSuccess = importAssetsResponse200 & {
+  headers: Headers;
+};
+export type importAssetsResponseError = (
+  | importAssetsResponse400
+  | importAssetsResponse403
+  | importAssetsResponse404
+) & {
+  headers: Headers;
+};
+
+export type importAssetsResponse = importAssetsResponseSuccess | importAssetsResponseError;
+
+export const getImportAssetsUrl = (siteId: string) => {
+  return `/v1/sites/${siteId}/assets/import`;
+};
+
+export const importAssets = async (
+  siteId: string,
+  assetImportRequest: AssetImportRequest,
+  options?: RequestInit,
+): Promise<importAssetsResponse> => {
+  return customFetch<importAssetsResponse>(getImportAssetsUrl(siteId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(assetImportRequest),
   });
 };
 
@@ -1804,15 +1929,20 @@ export type listSitesResponse200 = {
   status: 200;
 };
 
-export type listSitesResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
+export type listSitesResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type listSitesResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
 };
 
 export type listSitesResponseSuccess = listSitesResponse200 & {
   headers: Headers;
 };
-export type listSitesResponseError = listSitesResponse501 & {
+export type listSitesResponseError = (listSitesResponse401 | listSitesResponse403) & {
   headers: Headers;
 };
 
@@ -1842,6 +1972,9 @@ export const listSites = async (
   });
 };
 
+/**
+ * @summary Create a site. Location = manual pin if given, else geocoded from the address (maps adapter).
+ */
 export type createSiteResponse201 = {
   data: Site;
   status: 201;
@@ -1852,14 +1985,14 @@ export type createSiteResponse400 = {
   status: 400;
 };
 
+export type createSiteResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
 export type createSiteResponse404 = {
   data: NotFoundResponse;
   status: 404;
-};
-
-export type createSiteResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
 };
 
 export type createSiteResponseSuccess = createSiteResponse201 & {
@@ -1867,8 +2000,8 @@ export type createSiteResponseSuccess = createSiteResponse201 & {
 };
 export type createSiteResponseError = (
   | createSiteResponse400
+  | createSiteResponse403
   | createSiteResponse404
-  | createSiteResponse501
 ) & {
   headers: Headers;
 };
@@ -1901,15 +2034,10 @@ export type getSiteResponse404 = {
   status: 404;
 };
 
-export type getSiteResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
-};
-
 export type getSiteResponseSuccess = getSiteResponse200 & {
   headers: Headers;
 };
-export type getSiteResponseError = (getSiteResponse404 | getSiteResponse501) & {
+export type getSiteResponseError = getSiteResponse404 & {
   headers: Headers;
 };
 
@@ -1926,20 +2054,114 @@ export const getSite = async (siteId: string, options?: RequestInit): Promise<ge
   });
 };
 
+export type updateSiteResponse200 = {
+  data: Site;
+  status: 200;
+};
+
+export type updateSiteResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
+};
+
+export type updateSiteResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type updateSiteResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type updateSiteResponse409 = {
+  data: ConflictResponse;
+  status: 409;
+};
+
+export type updateSiteResponseSuccess = updateSiteResponse200 & {
+  headers: Headers;
+};
+export type updateSiteResponseError = (
+  | updateSiteResponse400
+  | updateSiteResponse403
+  | updateSiteResponse404
+  | updateSiteResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateSiteResponse = updateSiteResponseSuccess | updateSiteResponseError;
+
+export const getUpdateSiteUrl = (siteId: string) => {
+  return `/v1/sites/${siteId}`;
+};
+
+export const updateSite = async (
+  siteId: string,
+  updateSiteRequest: UpdateSiteRequest,
+  options?: RequestInit,
+): Promise<updateSiteResponse> => {
+  return customFetch<updateSiteResponse>(getUpdateSiteUrl(siteId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateSiteRequest),
+  });
+};
+
+export type archiveSiteResponse200 = {
+  data: Site;
+  status: 200;
+};
+
+export type archiveSiteResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type archiveSiteResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type archiveSiteResponseSuccess = archiveSiteResponse200 & {
+  headers: Headers;
+};
+export type archiveSiteResponseError = (archiveSiteResponse403 | archiveSiteResponse404) & {
+  headers: Headers;
+};
+
+export type archiveSiteResponse = archiveSiteResponseSuccess | archiveSiteResponseError;
+
+export const getArchiveSiteUrl = (siteId: string) => {
+  return `/v1/sites/${siteId}/archive`;
+};
+
+export const archiveSite = async (
+  siteId: string,
+  options?: RequestInit,
+): Promise<archiveSiteResponse> => {
+  return customFetch<archiveSiteResponse>(getArchiveSiteUrl(siteId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
 export type listTeamsResponse200 = {
   data: Team[];
   status: 200;
 };
 
-export type listTeamsResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
+export type listTeamsResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
 };
 
 export type listTeamsResponseSuccess = listTeamsResponse200 & {
   headers: Headers;
 };
-export type listTeamsResponseError = listTeamsResponse501 & {
+export type listTeamsResponseError = listTeamsResponse403 & {
   headers: Headers;
 };
 
@@ -1961,15 +2183,35 @@ export type createTeamResponse201 = {
   status: 201;
 };
 
-export type createTeamResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
+export type createTeamResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
+};
+
+export type createTeamResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type createTeamResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type createTeamResponse409 = {
+  data: ConflictResponse;
+  status: 409;
 };
 
 export type createTeamResponseSuccess = createTeamResponse201 & {
   headers: Headers;
 };
-export type createTeamResponseError = createTeamResponse501 & {
+export type createTeamResponseError = (
+  | createTeamResponse400
+  | createTeamResponse403
+  | createTeamResponse404
+  | createTeamResponse409
+) & {
   headers: Headers;
 };
 
@@ -1991,9 +2233,104 @@ export const createTeam = async (
   });
 };
 
-export type setWorkingHoursResponse204 = {
-  data: void;
-  status: 204;
+/**
+ * @summary Rename and replace the member list.
+ */
+export type updateTeamResponse200 = {
+  data: Team;
+  status: 200;
+};
+
+export type updateTeamResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
+};
+
+export type updateTeamResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type updateTeamResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type updateTeamResponse409 = {
+  data: ConflictResponse;
+  status: 409;
+};
+
+export type updateTeamResponseSuccess = updateTeamResponse200 & {
+  headers: Headers;
+};
+export type updateTeamResponseError = (
+  | updateTeamResponse400
+  | updateTeamResponse403
+  | updateTeamResponse404
+  | updateTeamResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateTeamResponse = updateTeamResponseSuccess | updateTeamResponseError;
+
+export const getUpdateTeamUrl = (teamId: string) => {
+  return `/v1/teams/${teamId}`;
+};
+
+export const updateTeam = async (
+  teamId: string,
+  createTeamRequest: CreateTeamRequest,
+  options?: RequestInit,
+): Promise<updateTeamResponse> => {
+  return customFetch<updateTeamResponse>(getUpdateTeamUrl(teamId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createTeamRequest),
+  });
+};
+
+/**
+ * @summary Field workers and ops managers with skills, working hours and teams.
+ */
+export type listTechniciansResponse200 = {
+  data: TechnicianProfile[];
+  status: 200;
+};
+
+export type listTechniciansResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type listTechniciansResponseSuccess = listTechniciansResponse200 & {
+  headers: Headers;
+};
+export type listTechniciansResponseError = listTechniciansResponse403 & {
+  headers: Headers;
+};
+
+export type listTechniciansResponse = listTechniciansResponseSuccess | listTechniciansResponseError;
+
+export const getListTechniciansUrl = () => {
+  return `/v1/technicians`;
+};
+
+export const listTechnicians = async (options?: RequestInit): Promise<listTechniciansResponse> => {
+  return customFetch<listTechniciansResponse>(getListTechniciansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+/**
+ * @summary Replace the technician's weekly working hours (Europe/London). Overlaps are rejected.
+ */
+export type setWorkingHoursResponse200 = {
+  data: TechnicianProfile;
+  status: 200;
 };
 
 export type setWorkingHoursResponse400 = {
@@ -2001,17 +2338,23 @@ export type setWorkingHoursResponse400 = {
   status: 400;
 };
 
-export type setWorkingHoursResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
+export type setWorkingHoursResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
 };
 
-export type setWorkingHoursResponseSuccess = setWorkingHoursResponse204 & {
+export type setWorkingHoursResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type setWorkingHoursResponseSuccess = setWorkingHoursResponse200 & {
   headers: Headers;
 };
 export type setWorkingHoursResponseError = (
   | setWorkingHoursResponse400
-  | setWorkingHoursResponse501
+  | setWorkingHoursResponse403
+  | setWorkingHoursResponse404
 ) & {
   headers: Headers;
 };
@@ -2032,6 +2375,56 @@ export const setWorkingHours = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(workingHours),
+  });
+};
+
+export type setSkillsResponse200 = {
+  data: TechnicianProfile;
+  status: 200;
+};
+
+export type setSkillsResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
+};
+
+export type setSkillsResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type setSkillsResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type setSkillsResponseSuccess = setSkillsResponse200 & {
+  headers: Headers;
+};
+export type setSkillsResponseError = (
+  | setSkillsResponse400
+  | setSkillsResponse403
+  | setSkillsResponse404
+) & {
+  headers: Headers;
+};
+
+export type setSkillsResponse = setSkillsResponseSuccess | setSkillsResponseError;
+
+export const getSetSkillsUrl = (userId: string) => {
+  return `/v1/technicians/${userId}/skills`;
+};
+
+export const setSkills = async (
+  userId: string,
+  skill: Skill[],
+  options?: RequestInit,
+): Promise<setSkillsResponse> => {
+  return customFetch<setSkillsResponse>(getSetSkillsUrl(userId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(skill),
   });
 };
 
@@ -2244,11 +2637,16 @@ export const getUser = async (userId: string, options?: RequestInit): Promise<ge
 };
 
 /**
- * @summary Change role or status (Sprint 1).
+ * @summary Change role, status or name. Disabling clears the user's auth membership; the last active company_owner cannot be demoted or disabled.
  */
 export type updateUserResponse200 = {
   data: User;
   status: 200;
+};
+
+export type updateUserResponse400 = {
+  data: BadRequestResponse;
+  status: 400;
 };
 
 export type updateUserResponse404 = {
@@ -2261,18 +2659,13 @@ export type updateUserResponse409 = {
   status: 409;
 };
 
-export type updateUserResponse501 = {
-  data: NotImplementedResponse;
-  status: 501;
-};
-
 export type updateUserResponseSuccess = updateUserResponse200 & {
   headers: Headers;
 };
 export type updateUserResponseError = (
+  | updateUserResponse400
   | updateUserResponse404
   | updateUserResponse409
-  | updateUserResponse501
 ) & {
   headers: Headers;
 };

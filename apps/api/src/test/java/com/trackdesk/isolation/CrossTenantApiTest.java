@@ -6,11 +6,13 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.trackdesk.support.ApiCalls;
 import com.trackdesk.support.IntegrationTest;
 import com.trackdesk.support.PostgresContainer;
 import com.trackdesk.support.TestJwts.TestUser;
@@ -21,6 +23,7 @@ import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 import java.sql.DriverManager;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -66,6 +69,9 @@ class CrossTenantApiTest extends IntegrationTest {
   UUID customerB;
   UUID invitationB;
   String inviteTokenB;
+  UUID siteB;
+  UUID assetB;
+  UUID teamB;
 
   @BeforeAll
   void twoTenants() throws Exception {
@@ -91,6 +97,141 @@ class CrossTenantApiTest extends IntegrationTest {
             .getContentAsString();
     invitationB = UUID.fromString(json.readTree(body).get("id").asText());
     inviteTokenB = tenants().tokenFor(pendingEmail);
+
+    ApiCalls api = new ApiCalls(mvc, json, tenants());
+    siteB = api.site(ownerB, customerB, "Secret B Site");
+    assetB = api.asset(ownerB, siteB, "smoke_detector");
+    teamB =
+        api.postForId(
+            ownerB,
+            "/v1/teams",
+            Map.of("name", "B team", "memberIds", List.of(workerB.userId().toString())));
+  }
+
+  @Test
+  @Covers({"listSites", "getSite", "createSite", "updateSite", "archiveSite"})
+  @DisplayName(
+      "sites: A cannot list, get, update, archive B's sites or create one for B's customer")
+  void sites() throws Exception {
+    mvc.perform(
+            get("/v1/sites").param("size", "100").header("Authorization", tenants().bearer(opsA)))
+        .andExpect(jsonPath("$.items[*].id", not(hasItem(siteB.toString()))));
+    mvc.perform(get("/v1/sites/" + siteB).header("Authorization", tenants().bearer(opsA)))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            put("/v1/sites/" + siteB)
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Hijacked\",\"version\":0}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/v1/sites/" + siteB + "/archive").header("Authorization", tenants().bearer(opsA)))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/v1/sites")
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of("customerId", customerB.toString(), "name", "x"))))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/sites/" + siteB).header("Authorization", tenants().bearer(ownerB)))
+        .andExpect(jsonPath("$.name").value("Secret B Site"))
+        .andExpect(jsonPath("$.status").value("active"));
+  }
+
+  @Test
+  @Covers({"listAssets", "getAsset", "createAsset", "updateAsset", "importAssets"})
+  @DisplayName("assets: A cannot read/modify B's assets or add assets to B's site")
+  void assets() throws Exception {
+    mvc.perform(
+            get("/v1/assets").param("size", "100").header("Authorization", tenants().bearer(opsA)))
+        .andExpect(jsonPath("$.items[*].id", not(hasItem(assetB.toString()))));
+    mvc.perform(get("/v1/assets/" + assetB).header("Authorization", tenants().bearer(opsA)))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            put("/v1/assets/" + assetB)
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"decommissioned\",\"version\":0}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/v1/assets")
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of("siteId", siteB.toString(), "assetType", "sounder"))))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/v1/sites/" + siteB + "/assets/import")
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rows\":[{\"assetType\":\"sounder\"}]}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/assets/" + assetB).header("Authorization", tenants().bearer(ownerB)))
+        .andExpect(jsonPath("$.status").value("active"));
+  }
+
+  @Test
+  @Covers({
+    "listTeams",
+    "createTeam",
+    "updateTeam",
+    "listTechnicians",
+    "setWorkingHours",
+    "setSkills"
+  })
+  @DisplayName("teams: A cannot see/modify B's teams or technicians")
+  void teams() throws Exception {
+    mvc.perform(get("/v1/teams").header("Authorization", tenants().bearer(opsA)))
+        .andExpect(jsonPath("$[*].id", not(hasItem(teamB.toString()))));
+    mvc.perform(
+            put("/v1/teams/" + teamB)
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Hijacked\"}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/v1/teams")
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of(
+                            "name", "Poach", "memberIds", List.of(workerB.userId().toString())))))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/technicians").header("Authorization", tenants().bearer(opsA)))
+        .andExpect(jsonPath("$[*].userId", not(hasItem(workerB.userId().toString()))));
+    mvc.perform(
+            put("/v1/technicians/" + workerB.userId() + "/working-hours")
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[]"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            put("/v1/technicians/" + workerB.userId() + "/skills")
+                .header("Authorization", tenants().bearer(opsA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[\"FIA\"]"))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/v1/teams").header("Authorization", tenants().bearer(ownerB)))
+        .andExpect(jsonPath("$[0].name").value("B team"));
+  }
+
+  @Test
+  @Covers({"updateUser"})
+  @DisplayName("users: A's owner cannot change or disable B's users")
+  void updateUser() throws Exception {
+    mvc.perform(
+            patch("/v1/users/" + workerB.userId())
+                .header("Authorization", tenants().bearer(ownerA))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"disabled\"}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            get("/v1/users/" + workerB.userId()).header("Authorization", tenants().bearer(ownerB)))
+        .andExpect(jsonPath("$.status").value("active"));
   }
 
   @Test

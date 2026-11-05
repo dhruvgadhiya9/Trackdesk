@@ -11,6 +11,7 @@ caller's JWT (`app_metadata.tenant_id`). `x-roles` lists the roles allowed and
 
 export interface WorkingHours {
   /**
+   * 1 = Monday … 7 = Sunday
    * @minimum 1
    * @maximum 7
    */

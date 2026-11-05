@@ -1,4 +1,4 @@
-# Teams module — SCAFFOLD (Sprint 1). PRD: docs/prd/05-teams.md
+# Teams module — Sprint 1. PRD: docs/prd/05-teams.md
 tags:
   - name: Teams
     description: Teams, technician skills and working hours.
@@ -9,40 +9,89 @@ paths:
       operationId: listTeams
       x-roles: [company_owner, ops_manager, field_worker]
       x-permission: teams:read
-      x-status: scaffold
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Team' } } } } }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Teams]
       operationId: createTeam
       x-roles: [company_owner, ops_manager]
       x-permission: teams:write
-      x-status: scaffold
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/CreateTeamRequest' } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/teams/{teamId}:
+    parameters:
+      - { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Teams]
+      operationId: updateTeam
+      summary: Rename and replace the member list.
+      x-roles: [company_owner, ops_manager]
+      x-permission: teams:write
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateTeamRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/technicians:
+    get:
+      tags: [Teams]
+      operationId: listTechnicians
+      summary: Field workers and ops managers with skills, working hours and teams.
+      x-roles: [company_owner, ops_manager]
+      x-permission: teams:write
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TechnicianProfile' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/technicians/{userId}/working-hours:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
     put:
       tags: [Teams]
       operationId: setWorkingHours
+      summary: Replace the technician's weekly working hours (Europe/London). Overlaps are rejected.
       x-roles: [company_owner, ops_manager]
       x-permission: teams:write
-      x-status: scaffold
-      parameters:
-        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
-        content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/WorkingHours' } } } }
+        content: { application/json: { schema: { type: array, maxItems: 28, items: { $ref: '#/components/schemas/WorkingHours' } } } }
       responses:
-        '204': { description: Saved }
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/TechnicianProfile' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/technicians/{userId}/skills:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Teams]
+      operationId: setSkills
+      x-roles: [company_owner, ops_manager]
+      x-permission: teams:write
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: array, maxItems: 20, uniqueItems: true, items: { $ref: '#/components/schemas/Skill' } } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/TechnicianProfile' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   schemas:
+    Skill:
+      type: string
+      enum: [BS5839, BS5266, FIA, NICEIC, FIRST_AID]
     Team:
       type: object
       required: [id, name, memberIds]
@@ -54,12 +103,23 @@ components:
       type: object
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
-        memberIds: { type: array, items: { type: string, format: uuid } }
+        name: { type: string, minLength: 1, maxLength: 100, pattern: '.*\S.*' }
+        memberIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
     WorkingHours:
       type: object
       required: [dayOfWeek, startsAt, endsAt]
       properties:
-        dayOfWeek: { type: integer, format: int32, minimum: 1, maximum: 7 }
+        dayOfWeek: { type: integer, format: int32, minimum: 1, maximum: 7, description: 1 = Monday … 7 = Sunday }
         startsAt: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', example: '08:00' }
         endsAt: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', example: '17:00' }
+    TechnicianProfile:
+      type: object
+      required: [userId, email, role, skills, workingHours, teamIds]
+      properties:
+        userId: { type: string, format: uuid }
+        fullName: { type: string }
+        email: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        skills: { type: array, items: { $ref: '#/components/schemas/Skill' } }
+        workingHours: { type: array, items: { $ref: '#/components/schemas/WorkingHours' } }
+        teamIds: { type: array, items: { type: string, format: uuid } }

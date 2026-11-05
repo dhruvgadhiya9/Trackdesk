@@ -5,6 +5,7 @@ import com.trackdesk.contracts.model.AcceptInvitationRequestDto;
 import com.trackdesk.contracts.model.CreateInvitationRequestDto;
 import com.trackdesk.contracts.model.InvitationDto;
 import com.trackdesk.contracts.model.MeDto;
+import com.trackdesk.contracts.model.UpdateUserRequestDto;
 import com.trackdesk.contracts.model.UserDto;
 import com.trackdesk.contracts.model.UserPageDto;
 import com.trackdesk.platform.security.Permission;
@@ -17,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
-/** updateUser is not overridden yet (Sprint 1) and returns 501 from the generated default. */
 @RestController
 public class UsersController implements UsersApi {
 
@@ -45,6 +45,12 @@ public class UsersController implements UsersApi {
   @PreAuthorize("hasAuthority('" + Permission.USERS_READ + "')")
   public ResponseEntity<UserDto> getUser(UUID userId) {
     return ResponseEntity.ok(users.get(userId));
+  }
+
+  @Override
+  @PreAuthorize("hasAuthority('" + Permission.USERS_MANAGE + "')")
+  public ResponseEntity<UserDto> updateUser(UUID userId, UpdateUserRequestDto request) {
+    return ResponseEntity.ok(users.update(userId, request));
   }
 
   @Override

@@ -15,6 +15,9 @@ import type {
   PageMeta,
   Site,
   Technician,
+  TechnicianProfile,
+  Team,
+  User,
 } from '../src/generated/model';
 import { ROLE_PERMISSIONS, type RoleName } from '../src/generated/permissions';
 
@@ -67,6 +70,7 @@ export function buildSite(overrides: Partial<Site> = {}): Site {
       city: faker.helpers.arrayElement(UK_CITIES),
       postcode: 'M1 1AE',
     },
+    locationSource: 'geocoded',
     location: {
       latitude: 53.4808 + faker.number.float({ min: -0.05, max: 0.05 }),
       longitude: -2.2426 + faker.number.float({ min: -0.05, max: 0.05 }),
@@ -92,6 +96,7 @@ export function buildAsset(overrides: Partial<Asset> = {}): Asset {
     manufacturer: faker.helpers.arrayElement(['Apollo', 'Hochiki', 'Eaton', 'Ansell']),
     locationDescription: `Corridor ${faker.number.int({ min: 1, max: 9 })}, level ${faker.number.int({ min: 0, max: 4 })}`,
     status: 'active',
+    version: 0,
     ...overrides,
   };
 }
@@ -168,6 +173,49 @@ export function buildMe(role: RoleName = 'ops_manager', overrides: Partial<Me> =
     tenantName: 'Acme Fire and Safety Ltd',
     role,
     permissions: [...ROLE_PERMISSIONS[role]],
+    ...overrides,
+  };
+}
+
+export function buildUser(overrides: Partial<User> = {}): User {
+  const first = faker.person.firstName();
+  const last = faker.person.lastName();
+  return {
+    id: faker.string.uuid(),
+    email: `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '') + '@example.test',
+    fullName: `${first} ${last}`,
+    role: 'field_worker',
+    status: 'active',
+    createdAt: faker.date.past({ years: 1 }).toISOString(),
+    ...overrides,
+  };
+}
+
+export function buildTeam(overrides: Partial<Team> = {}): Team {
+  return {
+    id: faker.string.uuid(),
+    name: faker.helpers.arrayElement(['North', 'South', 'Emergency Lighting', 'Commissioning']),
+    memberIds: [],
+    ...overrides,
+  };
+}
+
+export function buildTechnicianProfile(
+  overrides: Partial<TechnicianProfile> = {},
+): TechnicianProfile {
+  const user = buildUser();
+  return {
+    userId: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    role: 'field_worker',
+    skills: faker.helpers.arrayElements(['BS5839', 'BS5266', 'FIA'] as const, { min: 1, max: 3 }),
+    workingHours: [1, 2, 3, 4, 5].map((d) => ({
+      dayOfWeek: d,
+      startsAt: '08:00',
+      endsAt: '17:00',
+    })),
+    teamIds: [],
     ...overrides,
   };
 }
